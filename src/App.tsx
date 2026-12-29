@@ -67,15 +67,16 @@ function makeLog(level: LogLevel, category: LogCategory, message: string, detail
 }
 
 function defaultTrainingConfig(ds: Dataset): TrainingConfig {
+  const isEnergy = ds.id === 'sample-energy';
   return {
-    architecture: ds.taskType === 'classification' ? 'mlp' : 'linear_regression',
+    architecture: isEnergy ? 'lstm' : ds.taskType === 'classification' ? 'mlp' : 'linear_regression',
     taskType: ds.taskType,
     featureColumns: ds.columns.filter((c) => c !== ds.targetColumn),
     targetColumn: ds.targetColumn,
     testSplit: 0.2,
     scaling: 'standard',
-    epochs: 36,
-    learningRate: 0.015,
+    epochs: isEnergy ? 26 : 36,
+    learningRate: isEnergy ? 0.01 : 0.015,
     batchSize: 32,
     hiddenUnits: 16,
     hiddenLayers: 2,
@@ -86,6 +87,8 @@ function defaultTrainingConfig(ds: Dataset): TrainingConfig {
     numTrees: 14,
     maxDepth: 6,
     kNeighbors: 5,
+    sequenceLength: 4,
+    gradClip: 1.0,
     accelerator: 'webgpu',
     seed: 42,
   };

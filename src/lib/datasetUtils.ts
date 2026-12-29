@@ -142,6 +142,51 @@ export function createSampleDatasets(): Dataset[] {
     });
   }
 
+  // 4. Serie Temporale Carico Energetico (Regression, ideale per LSTM/GRU/RNN)
+  const r4 = seededRandom(512);
+  const giorni = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
+  const energyRows: DataRow[] = [];
+  let prevLoad = 420;
+  let prev2Load = 415;
+  for (let i = 0; i < 280; i++) {
+    const ora = i % 24;
+    const giornoIdx = Math.floor(i / 24) % 7;
+    const isWeekend = giornoIdx >= 5;
+    const tempEsterna = round(16 + 7 * Math.sin((2 * Math.PI * (ora - 8)) / 24) + normalSample(r4, 0, 1.4), 1);
+    const umidita = round(Math.max(25, Math.min(95, 62 - 12 * Math.sin((2 * Math.PI * (ora - 8)) / 24) + normalSample(r4, 0, 5))), 1);
+    const irradianza = round(Math.max(0, 680 * Math.sin((Math.PI * (ora - 6)) / 12) + normalSample(r4, 0, 28)), 0);
+    const caricoLag1 = round(prevLoad, 1);
+    const caricoLag2 = round(prev2Load, 1);
+    const wave = 85 * Math.sin((2 * Math.PI * (ora - 7)) / 24) + 32 * Math.sin((4 * Math.PI * (ora - 9)) / 24);
+    const targetMw = round(
+      Math.max(
+        180,
+        0.55 * caricoLag1 +
+          0.18 * caricoLag2 +
+          115 +
+          wave +
+          (isWeekend ? -48 : 22) +
+          Math.abs(tempEsterna - 19) * 3.8 -
+          irradianza * 0.04 +
+          normalSample(r4, 0, 9.5),
+      ),
+      1,
+    );
+    prev2Load = prevLoad;
+    prevLoad = targetMw;
+
+    energyRows.push({
+      ora_giorno: ora,
+      giorno_settimana: giorni[giornoIdx],
+      temperatura_c: r4() < 0.02 ? null : tempEsterna,
+      umidita_pct: umidita,
+      irradianza_wm2: irradianza,
+      carico_lag1_mw: caricoLag1,
+      carico_lag2_mw: r4() < 0.02 ? null : caricoLag2,
+      carico_mw: targetMw,
+    });
+  }
+
   return [
     {
       id: 'sample-churn',
@@ -154,6 +199,20 @@ export function createSampleDatasets(): Dataset[] {
       originalColumns: Object.keys(churnRows[0]),
       targetColumn: 'churn',
       taskType: 'classification',
+      createdAt: now,
+      cleaningHistory: [],
+    },
+    {
+      id: 'sample-energy',
+      name: 'Carico Energetico Orario',
+      sourceFormat: 'sample',
+      description: 'Serie temporale con lag storici, meteo e ciclicità giornaliera ideale per LSTM, GRU e Bi-LSTM.',
+      columns: Object.keys(energyRows[0]),
+      rows: energyRows,
+      originalRows: energyRows.map((r) => ({ ...r })),
+      originalColumns: Object.keys(energyRows[0]),
+      targetColumn: 'carico_mw',
+      taskType: 'regression',
       createdAt: now,
       cleaningHistory: [],
     },

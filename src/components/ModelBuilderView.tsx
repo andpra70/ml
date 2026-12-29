@@ -25,6 +25,7 @@ import type {
   TrainedModelArtifact,
   TrainingConfig,
 } from '../types/ml';
+import { isRecurrentArch } from '../lib/rnnEngine';
 
 interface ModelBuilderViewProps {
   dataset: Dataset;
@@ -82,7 +83,7 @@ export function ModelBuilderView({
 
   const isClassification = config.taskType === 'classification';
 
-  const archOptions: { value: ModelArchitecture; label: string; desc: string }[] = [
+  const tabularArchOptions: { value: ModelArchitecture; label: string; desc: string }[] = [
     { value: 'mlp', label: 'Rete Neurale MLP', desc: 'Percettrone multistrato con backprop' },
     isClassification
       ? { value: 'logistic_regression', label: 'Regressione Logistica', desc: 'Classificatore lineare Softmax L2' }
@@ -90,6 +91,17 @@ export function ModelBuilderView({
     { value: 'random_forest', label: 'Random Forest', desc: 'Ensemble bagging di alberi decisionali' },
     { value: 'knn', label: 'K-Nearest Neighbors', desc: 'Vicinanza euclidea pesata' },
   ];
+
+  const recurrentArchOptions: { value: ModelArchitecture; label: string; desc: string }[] = [
+    { value: 'lstm', label: 'LSTM', desc: 'Long Short-Term Memory a 4 porte' },
+    { value: 'gru', label: 'GRU', desc: 'Gated Recurrent Unit (update / reset)' },
+    { value: 'bilstm', label: 'Bi-LSTM Bidirezionale', desc: 'Doppia LSTM avanti e indietro' },
+    { value: 'stacked_lstm', label: 'Stacked LSTM (2 Layer)', desc: 'Due celle LSTM impilate in profondità' },
+    { value: 'rnn_vanilla', label: 'RNN Vanilla (Elman)', desc: 'Cella ricorrente classica tanh + BPTT' },
+  ];
+
+  const archOptions = [...tabularArchOptions, ...recurrentArchOptions];
+  const isRnn = isRecurrentArch(config.architecture);
 
   const availableColumns = dataset.columns.filter((c) => c !== config.targetColumn);
   const inactiveFeatures = availableColumns.filter((c) => !config.featureColumns.includes(c));
@@ -244,41 +256,81 @@ export function ModelBuilderView({
             </div>
           </div>
 
-          <div>
-            <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-2">
-              Blocchi architettura
-            </h2>
-            <div className="space-y-2">
-              {archOptions.map((opt) => {
-                const active = config.architecture === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    draggable
-                    onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
-                    onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
-                    className={`w-full text-left px-3 py-2.5 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
-                      active
-                        ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
-                        : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2 min-w-0">
-                      <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
-                          {opt.label}
-                        </div>
-                        <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
-                          {opt.desc}
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-2">
+                Modelli tabulari
+              </h2>
+              <div className="space-y-1.5">
+                {tabularArchOptions.map((opt) => {
+                  const active = config.architecture === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      draggable
+                      onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
+                      onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
+                      className={`w-full text-left px-3 py-2 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
+                        active
+                          ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
+                          : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+                            {opt.label}
+                          </div>
+                          <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                            {opt.desc}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                    {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
-                  </button>
-                );
-              })}
+                      {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <h2 className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9] mb-2">
+                Modelli ricorrenti (RNN / LSTM)
+              </h2>
+              <div className="space-y-1.5">
+                {recurrentArchOptions.map((opt) => {
+                  const active = config.architecture === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      draggable
+                      onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
+                      onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
+                      className={`w-full text-left px-3 py-2 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
+                        active
+                          ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
+                          : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2 min-w-0">
+                        <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+                            {opt.label}
+                          </div>
+                          <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                            {opt.desc}
+                          </div>
+                        </div>
+                      </div>
+                      {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -477,7 +529,7 @@ export function ModelBuilderView({
                 </select>
               </div>
 
-              {(config.architecture === 'mlp' || config.architecture === 'logistic_regression' || config.architecture === 'linear_regression') && (
+              {(config.architecture === 'mlp' || config.architecture === 'logistic_regression' || config.architecture === 'linear_regression' || isRnn) && (
                 <>
                   <div>
                     <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] mb-1">
@@ -485,10 +537,10 @@ export function ModelBuilderView({
                     </label>
                     <input
                       type="number"
-                      min={10}
-                      max={100}
+                      min={8}
+                      max={isRnn ? 80 : 100}
                       value={config.epochs}
-                      onChange={(e) => onChangeConfig({ ...config, epochs: Math.max(10, Math.min(100, Number(e.target.value))) })}
+                      onChange={(e) => onChangeConfig({ ...config, epochs: Math.max(8, Math.min(isRnn ? 80 : 100, Number(e.target.value))) })}
                       className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums rounded border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F1F5F9]"
                     />
                   </div>
@@ -568,6 +620,70 @@ export function ModelBuilderView({
                       <option value="relu">ReLU</option>
                       <option value="tanh">Tanh</option>
                       <option value="sigmoid">Sigmoid</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] mb-1">
+                      Ottimizzatore
+                    </label>
+                    <select
+                      value={config.optimizer}
+                      onChange={(e) => onChangeConfig({ ...config, optimizer: e.target.value as OptimizerType })}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F1F5F9]"
+                    >
+                      <option value="adam">Adam</option>
+                      <option value="sgd">SGD</option>
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {isRnn && (
+                <>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] mb-1">
+                      Passi sequenza
+                    </label>
+                    <select
+                      value={config.sequenceLength || 4}
+                      onChange={(e) => onChangeConfig({ ...config, sequenceLength: Number(e.target.value) })}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F1F5F9]"
+                    >
+                      <option value={2}>2 step</option>
+                      <option value={3}>3 step</option>
+                      <option value={4}>4 step</option>
+                      <option value={6}>6 step</option>
+                      <option value={8}>8 step</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] mb-1">
+                      Unità ricorrenti
+                    </label>
+                    <select
+                      value={config.hiddenUnits}
+                      onChange={(e) => onChangeConfig({ ...config, hiddenUnits: Number(e.target.value) })}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F1F5F9]"
+                    >
+                      <option value={8}>8 unità</option>
+                      <option value={12}>12 unità</option>
+                      <option value={16}>16 unità</option>
+                      <option value={24}>24 unità</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] mb-1">
+                      Gradient clip
+                    </label>
+                    <select
+                      value={config.gradClip || 1}
+                      onChange={(e) => onChangeConfig({ ...config, gradClip: Number(e.target.value) })}
+                      className="w-full px-2.5 py-1.5 text-xs font-mono rounded border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F1F5F9]"
+                    >
+                      <option value={0.5}>0.5</option>
+                      <option value={1}>1.0</option>
+                      <option value={2}>2.0</option>
+                      <option value={5}>5.0</option>
                     </select>
                   </div>
                   <div>

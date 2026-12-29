@@ -4,6 +4,7 @@ import type {
   GeneratedFile,
   TrainedModelArtifact,
 } from '../types/ml';
+import { computeSequenceDims, isRecurrentArch } from './rnnEngine';
 
 export function generateProjectFiles(
   stack: ExportStackConfig,
@@ -15,13 +16,16 @@ export function generateProjectFiles(
   const targetCol = model?.config.targetColumn || dataset.targetColumn;
   const taskType = model?.config.taskType || dataset.taskType;
   const arch = model?.config.architecture || 'mlp';
+  const isRnn = isRecurrentArch(arch);
   const hiddenUnits = model?.config.hiddenUnits || 16;
   const hiddenLayers = model?.config.hiddenLayers || 2;
   const epochs = model?.config.epochs || 40;
   const lr = model?.config.learningRate || 0.01;
   const batchSize = model?.config.batchSize || 32;
+  const gradClip = model?.config.gradClip || 1.0;
   const bestScore = model ? `${(model.metrics.primaryScore * 100).toFixed(2)}%` : 'n/d';
   const numFeatures = model?.featureSpecs.length || featureCols.length;
+  const { seqLen, stepDim } = computeSequenceDims(numFeatures, model?.config.sequenceLength || 4);
   const numClasses = model?.targetClasses?.length || (taskType === 'classification' ? 2 : 1);
 
   const safeSlug = dataset.name
@@ -319,8 +323,26 @@ export async function initTfjsModel() {
   await tf.ready();
 
   const model = tf.sequential();
-  model.add(tf.layers.dense({ inputShape: [${numFeatures}], units: ${hiddenUnits}, activation: '${model?.config.activation || 'relu'}' }));
-  ${hiddenLayers > 1 ? `model.add(tf.layers.dense({ units: ${hiddenUnits}, activation: '${model?.config.activation || 'relu'}' }));` : ''}
+${
+  isRnn
+    ? arch === 'bilstm'
+      ? `  model.add(tf.layers.reshape({ inputShape: [${seqLen * stepDim}], targetShape: [${seqLen}, ${stepDim}] }));
+  model.add(tf.layers.bidirectional({ layer: tf.layers.lstm({ units: ${hiddenUnits} }) }));`
+      : arch === 'stacked_lstm'
+        ? `  model.add(tf.layers.reshape({ inputShape: [${seqLen * stepDim}], targetShape: [${seqLen}, ${stepDim}] }));
+  model.add(tf.layers.lstm({ units: ${hiddenUnits}, returnSequences: true }));
+  model.add(tf.layers.lstm({ units: ${hiddenUnits} }));`
+        : arch === 'gru'
+          ? `  model.add(tf.layers.reshape({ inputShape: [${seqLen * stepDim}], targetShape: [${seqLen}, ${stepDim}] }));
+  model.add(tf.layers.gru({ units: ${hiddenUnits} }));`
+          : arch === 'rnn_vanilla'
+            ? `  model.add(tf.layers.reshape({ inputShape: [${seqLen * stepDim}], targetShape: [${seqLen}, ${stepDim}] }));
+  model.add(tf.layers.simpleRNN({ units: ${hiddenUnits} }));`
+            : `  model.add(tf.layers.reshape({ inputShape: [${seqLen * stepDim}], targetShape: [${seqLen}, ${stepDim}] }));
+  model.add(tf.layers.lstm({ units: ${hiddenUnits} }));`
+    : `  model.add(tf.layers.dense({ inputShape: [${numFeatures}], units: ${hiddenUnits}, activation: '${model?.config.activation || 'relu'}' }));
+  ${hiddenLayers > 1 ? `model.add(tf.layers.dense({ units: ${hiddenUnits}, activation: '${model?.config.activation || 'relu'}' }));` : ''}`
+}
   model.add(tf.layers.dense({ units: ${numClasses}, activation: '${taskType === 'classification' ? 'softmax' : 'linear'}' }));
 
   model.compile({
@@ -448,18 +470,51 @@ ${
     ? `    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device attivo: {device} | CUDA: {torch.version.cuda}")
 
-    layers = []
+${
+  isRnn
+    ? `    SEQ_LEN = ${seqLen}
+    STEP_DIM = int(np.ceil(X_train.shape[1] / SEQ_LEN))
+
+    def to_sequence_tensor(arr: np.ndarray) -> torch.Tensor:
+        pad = SEQ_LEN * STEP_DIM - arr.shape[1]
+        if pad > 0:
+            arr = np.pad(arr, ((0, 0), (0, pad)), mode="constant")
+        return torch.from_numpy(arr.reshape(arr.shape[0], SEQ_LEN, STEP_DIM))
+
+    class RecurrentHead(nn.Module):
+        def __init__(self, in_dim: int, hidden_dim: int, out_dim: int):
+            super().__init__()
+            self.rnn = nn.${arch === 'rnn_vanilla' ? 'RNN' : arch === 'gru' ? 'GRU' : 'LSTM'}(
+                input_size=in_dim,
+                hidden_size=hidden_dim,
+                num_layers=${arch === 'stacked_lstm' ? 2 : 1},
+                batch_first=True,
+                bidirectional=${arch === 'bilstm' ? 'True' : 'False'},
+            )
+            self.fc = nn.Linear(hidden_dim * ${arch === 'bilstm' ? 2 : 1}, out_dim)
+
+        def forward(self, x):
+            out, _ = self.rnn(x)
+            return self.fc(out[:, -1, :])
+
+    model = RecurrentHead(STEP_DIM, ${hiddenUnits}, ${taskType === 'classification' ? numClasses : 1}).to(device)
+    X_train_t = to_sequence_tensor(X_train)
+    X_val_t = to_sequence_tensor(X_val)`
+    : `    layers = []
     in_dim = X_train.shape[1]
     for _ in range(${hiddenLayers}):
         layers.extend([nn.Linear(in_dim, ${hiddenUnits}), nn.${model?.config.activation === 'tanh' ? 'Tanh' : model?.config.activation === 'sigmoid' ? 'Sigmoid' : 'ReLU'}()])
         in_dim = ${hiddenUnits}
     layers.append(nn.Linear(in_dim, ${taskType === 'classification' ? numClasses : 1}))
     model = nn.Sequential(*layers).to(device)
+    X_train_t = torch.from_numpy(X_train)
+    X_val_t = torch.from_numpy(X_val)`
+}
 
     optimizer = torch.optim.${model?.config.optimizer === 'sgd' ? 'SGD' : 'AdamW'}(model.parameters(), lr=${lr}, weight_decay=${model?.config.l2Reg ?? 0.001})
     criterion = nn.${taskType === 'classification' ? 'CrossEntropyLoss' : 'MSELoss'}()
     loader = DataLoader(
-        TensorDataset(torch.from_numpy(X_train), torch.from_numpy(y_train)),
+        TensorDataset(X_train_t, torch.from_numpy(y_train)),
         batch_size=${batchSize},
         shuffle=True,
     )
@@ -474,11 +529,12 @@ ${
                 out = model(bx)
                 loss = criterion(out.squeeze(-1) if TASK_TYPE == "regression" else out, by)
             loss.backward()
+            ${isRnn ? `torch.nn.utils.clip_grad_norm_(model.parameters(), ${gradClip})` : ''}
             optimizer.step()
 
     model.eval()
     with torch.no_grad():
-        val_out = model(torch.from_numpy(X_val).to(device)).cpu().numpy()
+        val_out = model(X_val_t.to(device)).cpu().numpy()
     if TASK_TYPE == "classification":
         preds = np.argmax(val_out, axis=1)
         score = accuracy_score(y_val, preds)

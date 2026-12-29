@@ -56,7 +56,12 @@ export type ModelArchitecture =
   | 'logistic_regression'
   | 'linear_regression'
   | 'random_forest'
-  | 'knn';
+  | 'knn'
+  | 'rnn_vanilla'
+  | 'lstm'
+  | 'gru'
+  | 'bilstm'
+  | 'stacked_lstm';
 
 export type ActivationType = 'relu' | 'tanh' | 'sigmoid';
 export type OptimizerType = 'adam' | 'sgd';
@@ -81,6 +86,8 @@ export interface TrainingConfig {
   numTrees: number;
   maxDepth: number;
   kNeighbors: number;
+  sequenceLength: number;
+  gradClip: number;
   accelerator: AcceleratorBackend;
   seed: number;
 }
@@ -191,6 +198,76 @@ export interface TrainedModelArtifact {
   isBest: boolean;
 }
 
+export interface VanillaRnnCellWeights {
+  Wxh: number[][]; // [H][inDim]
+  Whh: number[][]; // [H][H]
+  bh: number[]; // [H]
+}
+
+export interface LstmCellWeights {
+  // Gate matrices stored as [H][inDim + H] on concatenated [x_t, h_{t-1}]
+  Wf: number[][]; bf: number[];
+  Wi: number[][]; bi: number[];
+  Wc: number[][]; bc: number[];
+  Wo: number[][]; bo: number[];
+}
+
+export interface GruCellWeights {
+  // Gate matrices stored as [H][inDim + H]
+  Wz: number[][]; bz: number[];
+  Wr: number[][]; br: number[];
+  Wh: number[][]; bh: number[];
+}
+
+export type RecurrentWeights =
+  | {
+      kind: 'rnn_vanilla';
+      seqLen: number;
+      stepDim: number;
+      hiddenSize: number;
+      cell: VanillaRnnCellWeights;
+      Wo: number[][];
+      bo: number[];
+    }
+  | {
+      kind: 'lstm';
+      seqLen: number;
+      stepDim: number;
+      hiddenSize: number;
+      cell: LstmCellWeights;
+      Wo: number[][];
+      bo: number[];
+    }
+  | {
+      kind: 'gru';
+      seqLen: number;
+      stepDim: number;
+      hiddenSize: number;
+      cell: GruCellWeights;
+      Wo: number[][];
+      bo: number[];
+    }
+  | {
+      kind: 'bilstm';
+      seqLen: number;
+      stepDim: number;
+      hiddenSize: number;
+      fwdCell: LstmCellWeights;
+      bwdCell: LstmCellWeights;
+      Wo: number[][]; // [outDim][2 * H]
+      bo: number[];
+    }
+  | {
+      kind: 'stacked_lstm';
+      seqLen: number;
+      stepDim: number;
+      hiddenSize: number;
+      cell1: LstmCellWeights;
+      cell2: LstmCellWeights;
+      Wo: number[][];
+      bo: number[];
+    };
+
 export type SerializedWeights =
   | {
       kind: 'linear';
@@ -212,7 +289,8 @@ export type SerializedWeights =
       X: number[][];
       y: number[];
       k: number;
-    };
+    }
+  | RecurrentWeights;
 
 export interface DecisionTreeNode {
   leaf: boolean;

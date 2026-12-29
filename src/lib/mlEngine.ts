@@ -19,6 +19,14 @@ import type {
   TrainingConfig,
 } from '../types/ml';
 import { inferColumnType } from './datasetUtils';
+import {
+  createRecurrentTrainer,
+  extractRecurrentFeatureImportance,
+  forwardRecurrentLogits,
+  initRecurrentWeights,
+  isRecurrentArch,
+  trainRecurrentBatch,
+} from './rnnEngine';
 
 function createRng(seed: number): () => number {
   let s = Math.max(1, seed % 2147483647);
@@ -283,6 +291,20 @@ function predictVector(
       for (let i = 0; i < acc.length; i++) acc[i] += val[i] || 0;
     }
     return acc.map((v) => v / Math.max(1, weights.trees.length));
+  }
+
+  if (
+    weights.kind === 'rnn_vanilla' ||
+    weights.kind === 'lstm' ||
+    weights.kind === 'gru' ||
+    weights.kind === 'bilstm' ||
+    weights.kind === 'stacked_lstm'
+  ) {
+    const logits = forwardRecurrentLogits(xScaled, weights);
+    if (isClassification) return softmax(logits);
+    const std = targetStats?.std || 1;
+    const mean = targetStats?.mean || 0;
+    return [logits[0] * std + mean];
   }
 
   // KNN
@@ -847,6 +869,62 @@ export async function trainModelInBrowser(
     }
     weights = { kind: 'forest', trees };
     rawImportances = featureGain;
+  } else if (isRecurrentArch(config.architecture)) {
+    const outDim = isClassification ? numClasses : 1;
+    const recWeights = initRecurrentWeights(
+      config.architecture,
+      numFeatures,
+      outDim,
+      config.hiddenUnits,
+      config.sequenceLength || 4,
+      rng,
+    );
+    const trainer = createRecurrentTrainer(recWeights);
+    const epochs = Math.max(8, Math.min(80, config.epochs));
+    const lr = config.learningRate;
+    const l2 = config.l2Reg;
+    const gradClip = config.gradClip || 1.0;
+    const batchSize = Math.max(8, Math.min(trainX.length, config.batchSize));
+
+    for (let ep = 1; ep <= epochs; ep++) {
+      if (callbacks.signal?.aborted) throw new Error('Addestramento interrotto dall’utente.');
+      const tEp = performance.now();
+      const order = shuffleIndices(trainX.length, rng);
+
+      for (let start = 0; start < order.length; start += batchSize) {
+        const end = Math.min(order.length, start + batchSize);
+        const bx = order.slice(start, end).map((idx) => trainX[idx]);
+        const by = order.slice(start, end).map((idx) => (isClassification ? trainY[idx] : trainYNorm[idx]));
+        trainRecurrentBatch(
+          trainer,
+          bx,
+          by,
+          isClassification,
+          numClasses,
+          lr,
+          l2,
+          gradClip,
+          config.optimizer,
+        );
+      }
+
+      const tr = evaluateSplit(trainX, trainY, trainer.weights, isClassification, encoded.targetClasses, targetStats);
+      const va = evaluateSplit(valX, valY, trainer.weights, isClassification, encoded.targetClasses, targetStats);
+      const metric: EpochMetric = {
+        epoch: ep,
+        trainLoss: round4(tr.loss),
+        valLoss: round4(va.loss),
+        trainScore: round4(tr.score),
+        valScore: round4(va.score),
+        latencyMs: round4(performance.now() - tEp),
+      };
+      history.push(metric);
+      callbacks.onEpoch?.(metric, ep / epochs);
+      await nextFrame();
+    }
+
+    weights = trainer.weights;
+    rawImportances = extractRecurrentFeatureImportance(trainer.weights, numFeatures);
   } else {
     // KNN progressive k evaluation history
     const targetK = Math.max(1, Math.min(15, config.kNeighbors));
@@ -924,6 +1002,11 @@ export async function trainModelInBrowser(
     linear_regression: 'Regressione Lineare Ridge',
     random_forest: 'Random Forest',
     knn: 'K-Nearest Neighbors',
+    rnn_vanilla: 'RNN Vanilla (Elman)',
+    lstm: 'LSTM',
+    gru: 'GRU',
+    bilstm: 'Bi-LSTM Bidirezionale',
+    stacked_lstm: 'Stacked LSTM (2 Layer)',
   };
 
   return {

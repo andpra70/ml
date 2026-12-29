@@ -164,6 +164,7 @@ Quando il flusso è attivo (`isStreaming = true`), un timer esegue ogni `1800 ms
     │   ├── hardware.ts               # Probe WebGPU, WebNN, WebAssembly SIMD, CPU core e deviceMemory
     │   ├── datasetUtils.ts           # Dataset campione, parser CSV/TSV/JSON/JSONL, profiler, pulizia, export CSV
     │   ├── mlEngine.ts               # Engine ML completo in TypeScript (train, eval, predict, PSI drift)
+    │   ├── rnnEngine.ts              # Engine BPTT per RNN Vanilla, LSTM, GRU, Bi-LSTM e Stacked LSTM
     │   └── codeGenerator.ts          # Generatore codice multi-stack (Bun, Vite, WGSL, WebNN, ONNX, TF.js, Py CUDA 13)
     └── components/
         ├── MonitoringView.tsx        # Dashboard monitoraggio real-time, grafici Recharts, deriva feature e classifica
@@ -186,6 +187,14 @@ Tutti i modelli presenti in `src/lib/mlEngine.ts` sono addestrati realmente nel 
 | **Regressione Lineare Ridge** | `linear_regression` | Regressione | Modello lineare con target standardizzato e penalizzazione L2 addestrato tramite mini-batch Gradient Descent per stabilità numerica. |
 | **Random Forest** | `random_forest` | Classificazione & Regressione | Ensemble bagging di alberi decisionali **CART** (`3–40` alberi, profondità massima `2–10`). Campionamento bootstrap delle righe e sottoinsieme casuale di `√d` feature ad ogni nodo. Usa **impurità di Gini** per classificazione e **riduzione della varianza** per regressione. Le importanze delle feature derivano dal guadagno pesato sui nodi. |
 | **K-Nearest Neighbors (KNN)** | `knn` | Classificazione & Regressione | Classificatore/regressore basato su distanza euclidea pesata per l'inverso della distanza (`1 / (d + 1e-4)`). Memorizza gli esempi di training scalati e genera la curva progressiva al variare di `K`. Importanza feature stimata tramite correlazione assoluta con il target. |
+| **RNN Vanilla (Elman)** | `rnn_vanilla` | Classificazione & Regressione | Cella ricorrente classica $h_t = \tanh(W_{xh} x_t + W_{hh} h_{t-1} + b_h)$ addestrata tramite **BPTT** (*Backpropagation Through Time*) con *gradient norm clipping*. |
+| **LSTM (Long Short-Term Memory)** | `lstm` | Classificazione & Regressione | Architettura a 4 porte (*forget*, *input*, *candidate*, *output*) con stato di cella $c_t$ e bias *forget* inizializzato a `1.0` per preservare il flusso dei gradienti su dipendenze lunghe. |
+| **GRU (Gated Recurrent Unit)** | `gru` | Classificazione & Regressione | Variante compatta a 2 porte (*update* $z_t$ e *reset* $r_t$) che bilancia memoria a lungo termine e minor numero di parametri. |
+| **Bi-LSTM Bidirezionale** | `bilstm` | Classificazione & Regressione | Elabora la sequenza in entrambe le direzioni (`forward` e `backward`) concatenando gli stati finali $[h_T^{\text{fwd}}, h_0^{\text{bwd}}]$ nello strato denso di uscita. |
+| **Stacked LSTM (2 Layer)** | `stacked_lstm` | Classificazione & Regressione | Due celle LSTM impilate in profondità dove il secondo strato elabora l'intera sequenza di stati nascosti $\{h_t^{(1)}\}$ prodotta dal primo, con BPTT multi-strato. |
+
+### Gestione delle sequenze per RNN e LSTM
+I vettori tabulari codificati (di dimensione `numFeatures`) vengono suddivisi in `seqLen` passi temporali (`2–8` step configurabili) di dimensione `stepDim = ceil(numFeatures / seqLen)` tramite `vectorToSequence()`, con *padding* finale a zero se necessario. Questo consente di addestrare e interrogare tutti i modelli ricorrenti sia su **serie temporali con colonne lag** (come il dataset **Carico Energetico Orario**) sia su qualsiasi dataset tabellare o nella sandbox di previsione singola. Per stabilità numerica ogni modello ricorrente applica **global gradient norm clipping** (`0.5`, `1.0`, `2.0`, `5.0`).
 
 ### Scaling supportati nella pipeline di training
 - **StandardScaler**: `(x − μ) / σ`
@@ -258,6 +267,8 @@ Ogni dataset include intenzionalmente valori mancanti, outlier e/o duplicati per
    - Colonne: `temperatura_c`, `vibrazione_mms`, `pressione_bar`, `rpm_motore`, `ore_esercizio`, `linea_produzione`, target `guasto` (`Normale` / `Anomalia`).
 3. **Previsione Prezzi Immobiliari** (`Regressione`, 260 righe)
    - Colonne: `superficie_mq`, `locali`, `eta_edificio`, `distanza_centro_km`, `piano`, `zona`, `classe_energetica`, target `prezzo_eur`.
+4. **Carico Energetico Orario** (`Regressione`, 280 righe — serie temporale)
+   - Colonne: `ora_giorno`, `giorno_settimana`, `temperatura_c`, `umidita_pct`, `irradianza_wm2`, `carico_lag1_mw`, `carico_lag2_mw`, target `carico_mw`. Ideale per confrontare **LSTM**, **GRU**, **Bi-LSTM**, **Stacked LSTM** e **RNN Vanilla**.
 
 ---
 

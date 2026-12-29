@@ -84,19 +84,28 @@ Modula ML riunisce queste fasi in un unico ambiente visuale senza richiedere ser
 - Grafici live epoca-per-epoca: **Loss (train vs validazione)** e **Accuratezza / R² (train vs validazione)**.
 - Pannello risultati finale con badge **Nuovo miglior punteggio**, metriche dettagliate (`Accuratezza`, `F1 Macro`, `Precisione`, `Recall` oppure `R²`, `RMSE`, `MAE`, più `Latenza media` e durata), **grafico importanza feature**, **matrice di confusione** (classificazione) o **scatter Reale vs Previsto** (regressione).
 
-### 4. Scelta stack tecnologico ed export codice (`Stack ed Export`)
+### 4. Grafo architetturale del modello e previsione live (`Grafo Modello`)
+- Visualizzazione SVG dedicata adattata dinamicamente al modello selezionato (**Ingressi → Struttura interna del modello → Uscite**):
+  - **MLP / Regressione Logistica / Ridge**: grafo neurale a strati con connessioni colorate in base al segno reale dei pesi (verde ottanio positivo, rosso negativo).
+  - **Random Forest**: diagramma ad albero decisionale CART ispezionabile (selettore per cambiare albero nell'ensemble) con soglie di split e foglie finali.
+  - **KNN**: grafo radiale di prossimità euclidea tra punto di query, vicini `K` più prossimi e nodo di uscita pesato.
+  - **RNN Vanilla, LSTM, GRU, Bi-LSTM e Stacked LSTM**: sequenza srotolata nel tempo ($t_1 \dots t_T$) con blocchi e porte (`f · i · c̃ · o` / `z · r · h̃` / `tanh`), corsie bidirezionali per Bi-LSTM e doppio strato `L1 → L2` per Stacked LSTM.
+- Form integrato con valori in ingresso tipizzati (pulsante **Campione casuale**) e pulsante **Fai previsione col modello** che esegue realmente `predictSingleRow()`, misura la latenza locale, mostra confidenza/probabilità ed evidenzia sul grafo il nodo o la foglia di uscita attiva.
+
+### 5. Scelta stack tecnologico ed export codice (`Stack ed Export`)
 - Selezione **Runtime / ambiente**: `Full-Stack Ibrido`, `Bun + Vite`, `Python + CUDA v13`, `Vite + Node.js`.
 - Selezione **Libreria ML**: `PyTorch 2.x (CUDA v13)`, `ONNX Runtime Web`, `TensorFlow.js`, `WebGPU WGSL Nativo`, `Scikit-Learn`, `XGBoost GPU`.
 - Opzioni di build/deployment: acceleratore target (`CUDA v13.0`, `WebGPU`, `WebNN`, `WASM SIMD`, `CPU Locale`), precisione (`FP32`, `FP16 AMP`, `INT8`), porta API, inclusione **FastAPI**, **Dockerfile CUDA v13** e **metriche Prometheus**.
 - Browser integrato dei file generati con anteprima sintattica, **Copia**, **Scarica file** singolo e **Scarica progetto (`.zip`)** generato tramite `JSZip` (che include anche `README.md` di avvio rapido e `artifacts/model_weights_browser.json` con i pesi reali addestrati nel browser).
 
-### 5. Registro migliori punteggi, sandbox di inferenza e log (`Registro e Log`)
+### 6. Registro migliori punteggi, sandbox di inferenza e log (`Registro e Log`)
 - Tabella persistente degli addestramenti ordinata per punteggio primario decrescente, con indicazione del modello migliore (`Trophy`), selezione per il monitoraggio, esportazione checkpoint `.json` completo (configurazione, scaler, baseline e pesi) ed eliminazione.
 - **Sandbox di previsione singola**: genera automaticamente un form tipizzato (menu a tendina per colonne categoriche, input numerici per feature continue) precompilato con una riga reale del dataset ed esegue la previsione tramite `predictSingleRow` restituendo classe/valore stimato, confidenza, distribuzione di probabilità e latenza locale misurata in millisecondi.
 - **Visualizzatore log strutturati**: filtro per livello (`Tutti`, `Info`, `Successo`, `Avvisi`, `Errori`), ricerca testuale full-text su messaggio/categoria/dettagli, esportazione CSV e pulizia.
 
-### Interfaccia e temi
+### Interfaccia, tooltip contestuali e temi
 - Layout responsive con sidebar laterale fissa su desktop (`248px`) e drawer mobile.
+- **Spiegazioni in hover (`InfoTooltip`)**: ogni pulsante di modello, controllo di pulizia, navigazione, acceleratore hardware e azione principale dispone di un tooltip descrittivo renderizzato tramite React Portal (mai tagliato da contenitori scrollabili) con descrizione operativa e suggerimento d'uso.
 - Supporto completo **Tema chiaro / Tema scuro** (variante Tailwind v4 `@custom-variant dark`) salvato in `localStorage`.
 - Numeri tabulari (`tabular-nums` + `JetBrains Mono`) per allineamento verticale preciso in tabelle, KPI, timestamp e codice.
 
@@ -167,9 +176,11 @@ Quando il flusso è attivo (`isStreaming = true`), un timer esegue ogni `1800 ms
     │   ├── rnnEngine.ts              # Engine BPTT per RNN Vanilla, LSTM, GRU, Bi-LSTM e Stacked LSTM
     │   └── codeGenerator.ts          # Generatore codice multi-stack (Bun, Vite, WGSL, WebNN, ONNX, TF.js, Py CUDA 13)
     └── components/
+        ├── InfoTooltip.tsx           # Tooltip viewport-aware via React Portal per pulsanti e modelli
         ├── MonitoringView.tsx        # Dashboard monitoraggio real-time, grafici Recharts, deriva feature e classifica
         ├── DatasetView.tsx           # Upload drag-and-drop, incolla dati, pulizia, tabella, profili e cronologia
         ├── ModelBuilderView.tsx      # Costruttore pipeline drag-and-drop, iperparametri e curve live
+        ├── ModelGraphView.tsx        # Grafo SVG interattivo (Ingressi → Modello → Uscite) e previsione singola
         ├── ExportStackView.tsx       # Configuratore stack, anteprima codice multi-file ed export .zip
         └── RegistryLogsView.tsx      # Registro modelli, sandbox inferenza singola e log viewer esportabile
 ```
@@ -277,8 +288,9 @@ Ogni dataset include intenzionalmente valori mancanti, outlier e/o duplicati per
 1. **Esplora il Monitoraggio**: all'apertura la vista **Monitoraggio** mostra già il flusso live sul modello base. Prova ad aumentare il cursore **Deriva in ingresso** verso il `60%–90%` per vedere scendere l'accuratezza e salire PSI, latenza e allerte nei log.
 2. **Prepara o carica un dataset**: vai su **Dataset e Pulizia**, trascina un tuo file CSV/JSON (oppure scegli un dataset campione), ispeziona **Profilo colonne**, correggi i valori mancanti (`Mediana`), rimuovi i duplicati e applica il **Clipping outlier IQR**. Se vuoi cambiare variabile da prevedere, seleziona la nuova **Colonna target**.
 3. **Costruisci e addestra il modello**: apri **Costruttore Modelli**, trascina le feature desiderate dentro `01. Feature in ingresso`, scegli **Scaling**, **Modello predittivo** (es. `Random Forest` o `Rete Neurale MLP`) e **Esecuzione locale**, regola gli iperparametri e clicca **Avvia addestramento**. Osserva le curve di Loss e punteggio e verifica matrice di confusione / importanza feature.
-4. **Confronta e testa le previsioni**: passa a **Registro e Log** per verificare se il modello appena addestrato ha battuto il record precedente, inserisci valori personalizzati nella **Sandbox di previsione singola** e scarica eventualmente il file `_checkpoint.json` dei pesi o i log in CSV.
-5. **Esporta per la produzione**: apri **Stack ed Export**, seleziona ad esempio `Full-Stack Ibrido` + `PyTorch 2.x (CUDA v13)` + `CUDA v13.0`, ispeziona i file generati e clicca **Scarica progetto (`.zip`)**.
+4. **Ispeziona il grafo e fai previsioni**: apri **Grafo Modello** per esplorare la topologia del modello (albero CART, rete neurale pesata, vicinato KNN o cella RNN/LSTM srotolata nel tempo), modifica gli ingressi o premi **Campione casuale** e clicca **Fai previsione col modello** per vedere evidenziato il risultato sul grafo.
+5. **Confronta e testa le previsioni**: passa a **Registro e Log** per verificare se il modello appena addestrato ha battuto il record precedente, inserisci valori personalizzati nella **Sandbox di previsione singola** e scarica eventualmente il file `_checkpoint.json` dei pesi o i log in CSV.
+6. **Esporta per la produzione**: apri **Stack ed Export**, seleziona ad esempio `Full-Stack Ibrido` + `PyTorch 2.x (CUDA v13)` + `CUDA v13.0`, ispeziona i file generati e clicca **Scarica progetto (`.zip`)**.
 
 ---
 

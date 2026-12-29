@@ -18,6 +18,7 @@ import {
   profileDataset,
   triggerFileDownload,
 } from '../lib/datasetUtils';
+import { InfoTooltip } from './InfoTooltip';
 
 interface DatasetViewProps {
   datasets: Dataset[];
@@ -141,29 +142,47 @@ export function DatasetView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] bg-white dark:bg-[#111822] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+          <InfoTooltip
+            title="Esporta dataset CSV"
+            description="Scarica la versione corrente (dopo le operazioni di pulizia applicate) in formato CSV standard."
+            side="bottom"
           >
-            <Download className="w-3.5 h-3.5" />
-            Esporta CSV
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJSON}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] bg-white dark:bg-[#111822] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] bg-white dark:bg-[#111822] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Esporta CSV
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Esporta dataset JSON"
+            description="Scarica tutte le righe del dataset pulito come array JSON strutturato."
+            side="bottom"
           >
-            <Download className="w-3.5 h-3.5" />
-            JSON
-          </button>
-          <button
-            type="button"
-            onClick={onProceedToBuilder}
-            className="px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            <button
+              type="button"
+              onClick={handleExportJSON}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] bg-white dark:bg-[#111822] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5" />
+              JSON
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Vai al costruttore modelli"
+            description="Apre la pipeline drag-and-drop usando il dataset attivo appena preparato."
+            side="bottom"
           >
-            Vai al training
-          </button>
+            <button
+              type="button"
+              onClick={onProceedToBuilder}
+              className="px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Vai al training
+            </button>
+          </InfoTooltip>
         </div>
       </div>
 
@@ -211,21 +230,33 @@ export function DatasetView({
               className="hidden"
               onChange={(e) => handleFiles(e.target.files)}
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="px-3.5 py-2 text-xs font-medium rounded-md bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+            <InfoTooltip
+              title="Carica file locale"
+              description="Apre il selettore di file per importare dataset CSV, TSV, JSON o JSONL elaborati interamente nel browser."
+              side="top"
             >
-              Sfoglia file
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowPasteModal((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-3.5 py-2 text-xs font-medium rounded-md bg-[#111827] dark:bg-[#F1F5F9] text-white dark:text-[#0F172A] hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap"
+              >
+                Sfoglia file
+              </button>
+            </InfoTooltip>
+            <InfoTooltip
+              title="Incolla dati grezzi"
+              description="Apre un pannello dove incollare direttamente righe CSV, TSV o JSON dagli appunti."
+              side="top"
             >
-              <FileText className="w-3.5 h-3.5" />
-              Incolla dati
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowPasteModal((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                Incolla dati
+              </button>
+            </InfoTooltip>
           </div>
         </div>
 
@@ -400,53 +431,89 @@ export function DatasetView({
               <option value="mode">Moda</option>
               <option value="drop">Elimina righe</option>
             </select>
-            <button
-              type="button"
-              onClick={() => onCleanMissing(missingStrategy)}
-              className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            <InfoTooltip
+              title="Correggi valori mancanti"
+              description="Sostituisce le celle vuote/NULL con mediana, media o moda della colonna, oppure elimina interamente le righe incomplete."
+              side="top"
             >
-              Correggi mancanti
-            </button>
+              <button
+                type="button"
+                onClick={() => onCleanMissing(missingStrategy)}
+                className="px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Correggi mancanti
+              </button>
+            </InfoTooltip>
           </div>
 
-          <button
-            type="button"
-            onClick={onRemoveDuplicates}
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+          <InfoTooltip
+            title="Rimuovi duplicati esatti"
+            description="Individua ed elimina le righe completamente identiche su tutte le colonne per evitare sbilanciamenti durante il training."
+            side="top"
           >
-            Rimuovi duplicati
-          </button>
-          <button
-            type="button"
-            onClick={() => onHandleOutliers('clip_iqr')}
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            <button
+              type="button"
+              onClick={onRemoveDuplicates}
+              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Rimuovi duplicati
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Clip outlier IQR"
+            description="Riporta i valori estremi delle feature numeriche entro i limiti statistici [Q1 − 1.5·IQR, Q3 + 1.5·IQR] senza perdere righe."
+            side="top"
           >
-            Clip outlier IQR
-          </button>
-          <button
-            type="button"
-            onClick={() => onNormalize('standard')}
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            <button
+              type="button"
+              onClick={() => onHandleOutliers('clip_iqr')}
+              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Clip outlier IQR
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Standardizza Z-score"
+            description="Trasforma ogni colonna numerica non-target affinché abbia media 0 e deviazione standard 1."
+            side="top"
           >
-            Standardizza Z-score
-          </button>
-          <button
-            type="button"
-            onClick={() => onNormalize('minmax')}
-            className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            <button
+              type="button"
+              onClick={() => onNormalize('standard')}
+              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Standardizza Z-score
+            </button>
+          </InfoTooltip>
+          <InfoTooltip
+            title="Scala Min-Max [0, 1]"
+            description="Riscala linearmente ogni colonna numerica non-target tra il valore minimo (0) e massimo (1)."
+            side="top"
           >
-            Scala Min-Max [0,1]
-          </button>
+            <button
+              type="button"
+              onClick={() => onNormalize('minmax')}
+              className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#111822] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F0FDFA] dark:hover:bg-[#0F766E]/20 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Scala Min-Max [0,1]
+            </button>
+          </InfoTooltip>
         </div>
 
-        <button
-          type="button"
-          onClick={onResetOriginal}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#6B7280] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9] cursor-pointer whitespace-nowrap"
+        <InfoTooltip
+          title="Ripristina dataset originale"
+          description="Annulla tutte le operazioni di pulizia applicate riportando righe e colonne allo stato di importazione iniziale."
+          side="top"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Ripristina originale
-        </button>
+          <button
+            type="button"
+            onClick={onResetOriginal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#6B7280] dark:text-[#94A3B8] hover:text-[#111827] dark:hover:text-[#F1F5F9] cursor-pointer whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Ripristina originale
+          </button>
+        </InfoTooltip>
       </div>
 
       {/* Sub-navigation Tabs */}

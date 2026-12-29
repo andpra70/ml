@@ -3,6 +3,7 @@ import { Download, Trash2, Search, Trophy, Play } from 'lucide-react';
 import type { DataRow, Dataset, LogEntry, LogLevel, TrainedModelArtifact } from '../types/ml';
 import { inferColumnType, triggerFileDownload } from '../lib/datasetUtils';
 import { predictSingleRow } from '../lib/mlEngine';
+import { InfoTooltip } from './InfoTooltip';
 
 interface RegistryLogsViewProps {
   runs: TrainedModelArtifact[];
@@ -181,34 +182,52 @@ export function RegistryLogsView({
                       </td>
                       <td className="py-3 px-5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onSelectModel(run.id)}
-                            className={`text-xs font-medium cursor-pointer ${
-                              isActive
-                                ? 'text-[#0F766E] dark:text-[#2DD4BF]'
-                                : 'text-[#374151] dark:text-[#CBD5E1] hover:underline'
-                            }`}
+                          <InfoTooltip
+                            title={isActive ? 'Modello attivo' : 'Attiva modello'}
+                            description="Imposta questo modello come riferimento per il monitoraggio live, il grafo architetturale e la sandbox."
+                            side="left"
                           >
-                            {isActive ? 'Attivo' : 'Seleziona'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleExportWeights(run)}
-                            title="Scarica pesi JSON"
-                            className="p-1 text-[#6B7280] hover:text-[#111827] dark:hover:text-[#F1F5F9] cursor-pointer"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-                          {runs.length > 1 && (
                             <button
                               type="button"
-                              onClick={() => onDeleteRun(run.id)}
-                              title="Elimina esecuzione"
-                              className="p-1 text-[#6B7280] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                              onClick={() => onSelectModel(run.id)}
+                              className={`text-xs font-medium cursor-pointer ${
+                                isActive
+                                  ? 'text-[#0F766E] dark:text-[#2DD4BF]'
+                                  : 'text-[#374151] dark:text-[#CBD5E1] hover:underline'
+                              }`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              {isActive ? 'Attivo' : 'Seleziona'}
                             </button>
+                          </InfoTooltip>
+                          <InfoTooltip
+                            title="Scarica checkpoint JSON"
+                            description="Esporta i pesi serializzati, lo scaler, la baseline PSI e tutte le metriche di questa esecuzione."
+                            side="top"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleExportWeights(run)}
+                              aria-label="Scarica pesi JSON"
+                              className="p-1 text-[#6B7280] hover:text-[#111827] dark:hover:text-[#F1F5F9] cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                          </InfoTooltip>
+                          {runs.length > 1 && (
+                            <InfoTooltip
+                              title="Elimina esecuzione"
+                              description="Rimuove definitivamente questo modello dallo storico salvato in locale."
+                              side="top"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onDeleteRun(run.id)}
+                                aria-label="Elimina esecuzione"
+                                className="p-1 text-[#6B7280] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </InfoTooltip>
                           )}
                         </div>
                       </td>
@@ -233,14 +252,20 @@ export function RegistryLogsView({
                 Testa direttamente i pesi di <span className="font-medium text-[#111827] dark:text-[#F1F5F9]">{selectedModel.name}</span> su un nuovo caso di ingresso.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleRunSandbox}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] rounded-md cursor-pointer whitespace-nowrap self-start sm:self-auto"
+            <InfoTooltip
+              title="Esegui inferenza nella sandbox"
+              description="Elabora i valori inseriti tramite i pesi reali del modello selezionato, restituendo previsione, probabilità per classe e latenza locale."
+              side="top"
             >
-              <Play className="w-3.5 h-3.5" />
-              Calcola previsione
-            </button>
+              <button
+                type="button"
+                onClick={handleRunSandbox}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] rounded-md cursor-pointer whitespace-nowrap self-start sm:self-auto"
+              >
+                <Play className="w-3.5 h-3.5" />
+                Calcola previsione
+              </button>
+            </InfoTooltip>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -365,21 +390,33 @@ export function RegistryLogsView({
                 className="pl-8 pr-3 py-1.5 text-xs rounded-md border border-[#D1D5DB] dark:border-[#334155] bg-white dark:bg-[#0F172A] text-[#111827] dark:text-[#F1F5F9] w-44"
               />
             </div>
-            <button
-              type="button"
-              onClick={handleExportLogs}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[#D1D5DB] dark:border-[#334155] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+            <InfoTooltip
+              title="Esporta log CSV"
+              description="Scarica in formato CSV tutti i log attualmente visibili secondo il filtro e la ricerca attivi."
+              side="top"
             >
-              <Download className="w-3.5 h-3.5" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={onClearLogs}
-              className="px-2.5 py-1.5 text-xs font-medium text-[#6B7280] hover:text-red-600 dark:hover:text-red-400 cursor-pointer whitespace-nowrap"
+              <button
+                type="button"
+                onClick={handleExportLogs}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[#D1D5DB] dark:border-[#334155] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                CSV
+              </button>
+            </InfoTooltip>
+            <InfoTooltip
+              title="Svuota registro log"
+              description="Cancella tutti gli eventi registrati finora dalla cronologia locale."
+              side="top"
             >
-              Pulisci
-            </button>
+              <button
+                type="button"
+                onClick={onClearLogs}
+                className="px-2.5 py-1.5 text-xs font-medium text-[#6B7280] hover:text-red-600 dark:hover:text-red-400 cursor-pointer whitespace-nowrap"
+              >
+                Pulisci
+              </button>
+            </InfoTooltip>
           </div>
         </div>
 

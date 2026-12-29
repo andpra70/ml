@@ -3,6 +3,7 @@ import {
   Activity,
   Database,
   Layers,
+  Network,
   Code2,
   ClipboardList,
   Sun,
@@ -42,17 +43,56 @@ import { DatasetView } from './components/DatasetView';
 import { ModelBuilderView } from './components/ModelBuilderView';
 import { ExportStackView } from './components/ExportStackView';
 import { RegistryLogsView } from './components/RegistryLogsView';
+import { ModelGraphView } from './components/ModelGraphView';
+import { InfoTooltip } from './components/InfoTooltip';
 
 const STORAGE_RUNS_KEY = 'modula_ml_runs_v1';
 const STORAGE_LOGS_KEY = 'modula_ml_logs_v1';
 const STORAGE_THEME_KEY = 'modula_ml_theme_v1';
 
-const NAV_ITEMS: { id: NavSection; label: string; icon: typeof Activity }[] = [
-  { id: 'monitoring', label: 'Monitoraggio', icon: Activity },
-  { id: 'dataset', label: 'Dataset e Pulizia', icon: Database },
-  { id: 'builder', label: 'Costruttore Modelli', icon: Layers },
-  { id: 'export', label: 'Stack ed Export', icon: Code2 },
-  { id: 'registry', label: 'Registro e Log', icon: ClipboardList },
+const NAV_ITEMS: { id: NavSection; label: string; icon: typeof Activity; tooltipTitle: string; tooltipDesc: string }[] = [
+  {
+    id: 'monitoring',
+    label: 'Monitoraggio',
+    icon: Activity,
+    tooltipTitle: 'Monitoraggio in tempo reale',
+    tooltipDesc: 'Traccia accuratezza/R², latenza media e p95, deriva statistica PSI per feature e classifica dei modelli migliori.',
+  },
+  {
+    id: 'dataset',
+    label: 'Dataset e Pulizia',
+    icon: Database,
+    tooltipTitle: 'Ingestione e preparazione dati',
+    tooltipDesc: 'Importa CSV, TSV, JSON o JSONL, ispeziona profili statistici ed elimina mancanti, duplicati e outlier IQR.',
+  },
+  {
+    id: 'builder',
+    label: 'Costruttore Modelli',
+    icon: Layers,
+    tooltipTitle: 'Pipeline drag-and-drop e training',
+    tooltipDesc: 'Componi feature, scaling, architetture tabulari o RNN/LSTM e addestra realmente il modello nel browser.',
+  },
+  {
+    id: 'graph',
+    label: 'Grafo Modello',
+    icon: Network,
+    tooltipTitle: 'Grafo topologico e previsione',
+    tooltipDesc: 'Visualizza ingressi, strati/celle/alberi interni e uscite del modello attivo ed esegui previsioni dal vivo.',
+  },
+  {
+    id: 'export',
+    label: 'Stack ed Export',
+    icon: Code2,
+    tooltipTitle: 'Scelta stack ed export codice',
+    tooltipDesc: 'Genera e scarica in .zip il progetto pronto per Bun, Vite, WebGPU/WGSL, WebNN e Python FastAPI CUDA v13.',
+  },
+  {
+    id: 'registry',
+    label: 'Registro e Log',
+    icon: ClipboardList,
+    tooltipTitle: 'Archivio esperimenti e log',
+    tooltipDesc: 'Confronta tutti i migliori punteggi salvati in locale, prova la sandbox di inferenza ed esporta i log in CSV.',
+  },
 ];
 
 function makeLog(level: LogLevel, category: LogCategory, message: string, details?: string): LogEntry {
@@ -471,11 +511,41 @@ export default function App() {
   const currentNavLabel = NAV_ITEMS.find((n) => n.id === section)?.label ?? 'Monitoraggio';
 
   const topAction = useMemo(() => {
-    if (section === 'monitoring') return { label: 'Nuovo training', onClick: () => setSection('builder') };
-    if (section === 'dataset') return { label: 'Costruisci modello', onClick: () => setSection('builder') };
-    if (section === 'builder') return { label: 'Esporta codice', onClick: () => setSection('export') };
-    if (section === 'export') return { label: 'Vedi monitoraggio', onClick: () => setSection('monitoring') };
-    return { label: 'Nuovo training', onClick: () => setSection('builder') };
+    if (section === 'monitoring')
+      return {
+        label: 'Nuovo training',
+        onClick: () => setSection('builder'),
+        desc: 'Apre il costruttore drag-and-drop per configurare e addestrare un nuovo modello.',
+      };
+    if (section === 'dataset')
+      return {
+        label: 'Costruisci modello',
+        onClick: () => setSection('builder'),
+        desc: 'Passa al training utilizzando il dataset appena ispezionato e pulito.',
+      };
+    if (section === 'builder')
+      return {
+        label: 'Vedi grafo',
+        onClick: () => setSection('graph'),
+        desc: 'Ispeziona graficamente ingressi, architettura interna e uscite ed esegui previsioni.',
+      };
+    if (section === 'graph')
+      return {
+        label: 'Esporta codice',
+        onClick: () => setSection('export'),
+        desc: 'Configura lo stack Bun/Vite/WebGPU/CUDA v13 ed esporta il progetto completo.',
+      };
+    if (section === 'export')
+      return {
+        label: 'Vedi monitoraggio',
+        onClick: () => setSection('monitoring'),
+        desc: 'Torna ai grafici live di accuratezza, latenza e deriva dati PSI.',
+      };
+    return {
+      label: 'Nuovo training',
+      onClick: () => setSection('builder'),
+      desc: 'Apre il costruttore drag-and-drop per avviare una nuova esecuzione.',
+    };
   }, [section]);
 
   return (
@@ -518,22 +588,29 @@ export default function App() {
             const Icon = item.icon;
             const active = section === item.id;
             return (
-              <button
+              <InfoTooltip
                 key={item.id}
-                type="button"
-                onClick={() => {
-                  setSection(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-[#F0FDFA] dark:bg-[#0F766E]/20 text-[#0F766E] dark:text-[#2DD4BF]'
-                    : 'text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F3F4F6] dark:hover:bg-[#161F2C] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
-                }`}
+                title={item.tooltipTitle}
+                description={item.tooltipDesc}
+                side="right"
+                className="block w-full"
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSection(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-[#F0FDFA] dark:bg-[#0F766E]/20 text-[#0F766E] dark:text-[#2DD4BF]'
+                      : 'text-[#4B5563] dark:text-[#94A3B8] hover:bg-[#F3F4F6] dark:hover:bg-[#161F2C] hover:text-[#111827] dark:hover:text-[#F1F5F9]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              </InfoTooltip>
             );
           })}
         </nav>
@@ -556,14 +633,21 @@ export default function App() {
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#161F2C] transition-colors cursor-pointer"
+          <InfoTooltip
+            title={darkMode ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
+            description="Cambia la palette dell'interfaccia salvando la preferenza localmente nel browser."
+            side="right"
+            className="block w-full"
           >
-            <span>{darkMode ? 'Tema chiaro' : 'Tema scuro'}</span>
-            {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#161F2C] transition-colors cursor-pointer"
+            >
+              <span>{darkMode ? 'Tema chiaro' : 'Tema scuro'}</span>
+              {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          </InfoTooltip>
         </div>
       </aside>
 
@@ -593,13 +677,15 @@ export default function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={topAction.onClick}
-            className="px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {topAction.label}
-          </button>
+          <InfoTooltip title={topAction.label} description={topAction.desc} side="bottom">
+            <button
+              type="button"
+              onClick={topAction.onClick}
+              className="px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {topAction.label}
+            </button>
+          </InfoTooltip>
         </header>
 
         {/* Active View Viewport */}
@@ -660,6 +746,21 @@ export default function App() {
               onStopTraining={handleStopTraining}
               onGoToMonitoring={() => setSection('monitoring')}
               onGoToExport={() => setSection('export')}
+            />
+          )}
+
+          {section === 'graph' && (
+            <ModelGraphView
+              models={runs}
+              activeModel={activeModel}
+              datasets={datasets}
+              onSelectModel={(id) => {
+                setActiveModelId(id);
+                const m = runs.find((r) => r.id === id);
+                if (m) addLog('info', 'sistema', `Ispezione grafo modello: ${m.name}`);
+              }}
+              onNavigateBuilder={() => setSection('builder')}
+              onLogPrediction={(msg) => addLog('info', 'monitoraggio', msg)}
             />
           )}
 

@@ -375,5 +375,6 @@ export type NavSection =
   | 'monitoring'
   | 'dataset'
   | 'builder'
+  | 'graph'
   | 'export'
   | 'registry';

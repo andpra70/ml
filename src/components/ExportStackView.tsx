@@ -10,6 +10,7 @@ import type {
 } from '../types/ml';
 import { generateProjectFiles } from '../lib/codeGenerator';
 import { triggerFileDownload } from '../lib/datasetUtils';
+import { InfoTooltip } from './InfoTooltip';
 
 interface ExportStackViewProps {
   dataset: Dataset;
@@ -123,15 +124,21 @@ export function ExportStackView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleDownloadZip}
-          disabled={zipBusy}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] disabled:opacity-50 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        <InfoTooltip
+          title="Esporta progetto completo"
+          description="Impacchetta in un archivio .zip tutti i file generati per lo stack selezionato, i pesi reali addestrati nel browser e il README di avvio."
+          side="bottom"
         >
-          <FolderArchive className="w-3.5 h-3.5" />
-          {zipBusy ? 'Generazione archivio...' : 'Scarica progetto (.zip)'}
-        </button>
+          <button
+            type="button"
+            onClick={handleDownloadZip}
+            disabled={zipBusy}
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] disabled:opacity-50 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FolderArchive className="w-3.5 h-3.5" />
+            {zipBusy ? 'Generazione archivio...' : 'Scarica progetto (.zip)'}
+          </button>
+        </InfoTooltip>
       </div>
 
       {/* Stack Configuration */}
@@ -144,19 +151,20 @@ export function ExportStackView({
             {RUNTIMES.map((rt) => {
               const active = stack.runtime === rt.id;
               return (
-                <button
-                  key={rt.id}
-                  type="button"
-                  onClick={() => onChangeStack({ ...stack, runtime: rt.id })}
-                  className={`text-left p-3 rounded-md border transition-colors cursor-pointer ${
-                    active
-                      ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
-                      : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
-                  }`}
-                >
-                  <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">{rt.label}</div>
-                  <div className="mt-0.5 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{rt.desc}</div>
-                </button>
+                <InfoTooltip key={rt.id} title={rt.label} description={rt.desc} side="top" className="block w-full">
+                  <button
+                    type="button"
+                    onClick={() => onChangeStack({ ...stack, runtime: rt.id })}
+                    className={`w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
+                        : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">{rt.label}</div>
+                    <div className="mt-0.5 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{rt.desc}</div>
+                  </button>
+                </InfoTooltip>
               );
             })}
           </div>
@@ -248,19 +256,20 @@ export function ExportStackView({
             {LIBRARIES.map((lib) => {
               const active = stack.library === lib.id;
               return (
-                <button
-                  key={lib.id}
-                  type="button"
-                  onClick={() => onChangeStack({ ...stack, library: lib.id })}
-                  className={`text-left p-3 rounded-md border transition-colors cursor-pointer ${
-                    active
-                      ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
-                      : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
-                  }`}
-                >
-                  <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">{lib.label}</div>
-                  <div className="mt-0.5 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{lib.desc}</div>
-                </button>
+                <InfoTooltip key={lib.id} title={lib.label} description={lib.desc} side="top" className="block w-full">
+                  <button
+                    type="button"
+                    onClick={() => onChangeStack({ ...stack, library: lib.id })}
+                    className={`w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
+                        : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-[#111827] dark:text-[#F1F5F9]">{lib.label}</div>
+                    <div className="mt-0.5 text-[11px] text-[#6B7280] dark:text-[#94A3B8]">{lib.desc}</div>
+                  </button>
+                </InfoTooltip>
               );
             })}
           </div>
@@ -315,22 +324,34 @@ export function ExportStackView({
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[#D1D5DB] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+              <InfoTooltip
+                title="Copia codice file"
+                description="Copia negli appunti il contenuto completo del file attualmente selezionato."
+                side="top"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? 'Copiato' : 'Copia'}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadSingle}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[#D1D5DB] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[#D1D5DB] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? 'Copiato' : 'Copia'}
+                </button>
+              </InfoTooltip>
+              <InfoTooltip
+                title="Scarica file singolo"
+                description="Salva localmente solo il file aperto nell'anteprima."
+                side="top"
               >
-                <Download className="w-3.5 h-3.5" />
-                Scarica file
-              </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadSingle}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded border border-[#D1D5DB] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Scarica file
+                </button>
+              </InfoTooltip>
             </div>
           </div>
 

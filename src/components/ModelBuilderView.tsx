@@ -26,6 +26,64 @@ import type {
   TrainingConfig,
 } from '../types/ml';
 import { isRecurrentArch } from '../lib/rnnEngine';
+import { InfoTooltip } from './InfoTooltip';
+
+const ARCH_TOOLTIPS: Record<ModelArchitecture, { desc: string; hint: string }> = {
+  mlp: {
+    desc: 'Rete neurale feedforward a più strati nascosti completamente connessi. Cattura relazioni non lineari complesse tramite backpropagation.',
+    hint: 'Ideale per: dati tabulari medio-complessi',
+  },
+  logistic_regression: {
+    desc: 'Classificatore lineare con funzione Softmax e regolarizzazione L2. Veloce, stabile e facile da interpretare tramite il segno dei pesi.',
+    hint: 'Ideale per: baseline rapide di classificazione',
+  },
+  linear_regression: {
+    desc: 'Modello lineare con penalizzazione L2 (Ridge) per stimare valori continui riducendo l’overfitting tra feature correlate.',
+    hint: 'Ideale per: baseline di regressione continua',
+  },
+  random_forest: {
+    desc: 'Ensemble di alberi decisionali CART indipendenti addestrati su campioni bootstrap. Robusto a outlier e scale diverse.',
+    hint: 'Ideale per: dati tabulari eterogenei',
+  },
+  knn: {
+    desc: 'Classifica o stima cercando i K esempi di training più vicini per distanza euclidea pesata. Nessun addestramento parametrico richiesto.',
+    hint: 'Ideale per: dataset piccoli con confini locali',
+  },
+  rnn_vanilla: {
+    desc: 'Cella ricorrente classica Elman con stato nascosto tanh e addestramento BPTT. Elabora i passi in sequenza uno dopo l’altro.',
+    hint: 'Ideale per: sequenze corte e confronto didattico',
+  },
+  lstm: {
+    desc: 'Long Short-Term Memory con 4 porte (forget, input, candidate, output) e stato di cella c_t che riduce la scomparsa del gradiente.',
+    hint: 'Ideale per: serie temporali e dipendenze lunghe',
+  },
+  gru: {
+    desc: 'Gated Recurrent Unit a 2 porte (update e reset). Offre capacità di memoria simile alla LSTM con meno parametri e training più rapido.',
+    hint: 'Ideale per: serie temporali con budget ridotto',
+  },
+  bilstm: {
+    desc: 'Doppia rete LSTM che legge la sequenza sia in avanti che all’indietro, concatenando i due stati finali prima della previsione.',
+    hint: 'Ideale per: pattern che dipendono da tutto il contesto',
+  },
+  stacked_lstm: {
+    desc: 'Due strati LSTM impilati in profondità: il primo estrae rappresentazioni temporali intermedie elaborate dal secondo.',
+    hint: 'Ideale per: dinamiche temporali gerarchiche',
+  },
+};
+
+const SCALING_TOOLTIPS: Record<ScalingMethod, string> = {
+  standard: 'Centra ogni feature su media 0 e deviazione standard 1 (Z-score). Consigliato per MLP, RNN/LSTM e modelli lineari.',
+  minmax: 'Comprime ogni feature nell’intervallo [0, 1]. Utile quando tutte le variabili devono condividere gli stessi limiti.',
+  robust: 'Scala usando mediana e range interquartile (IQR). Riduce l’influenza di outlier estremi.',
+  none: 'Mantiene i valori numerici originali. Indicato soprattutto per Random Forest (i gradienti usano comunque StandardScaler di sicurezza).',
+};
+
+const ACCEL_TOOLTIPS: Record<AcceleratorBackend, string> = {
+  webgpu: 'Profilo accelerazione GPU locale tramite API WebGPU. Usa shader WGSL nei file esportati.',
+  webnn: 'Profilo accelerazione NPU/GPU nativa tramite standard W3C WebNN (navigator.ml).',
+  wasm: 'Profilo esecuzione WebAssembly con vettorizzazione SIMD per portabilità cross-browser.',
+  cpu: 'Esecuzione diretta CPU in TypeScript puro sul processore locale.',
+};
 
 interface ModelBuilderViewProps {
   dataset: Dataset;
@@ -185,24 +243,36 @@ export function ModelBuilderView({
 
         <div className="flex items-center gap-2.5 shrink-0">
           {isTraining ? (
-            <button
-              type="button"
-              onClick={onStopTraining}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-red-700 hover:bg-red-800 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            <InfoTooltip
+              title="Interrompi addestramento"
+              description="Ferma in sicurezza il loop di training corrente senza chiudere la pagina."
+              side="bottom"
             >
-              <Square className="w-3.5 h-3.5" />
-              Interrompi ({Math.round(trainProgress * 100)}%)
-            </button>
+              <button
+                type="button"
+                onClick={onStopTraining}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-red-700 hover:bg-red-800 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Square className="w-3.5 h-3.5" />
+                Interrompi ({Math.round(trainProgress * 100)}%)
+              </button>
+            </InfoTooltip>
           ) : (
-            <button
-              type="button"
-              onClick={onStartTraining}
-              disabled={config.featureColumns.length === 0}
-              className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] disabled:opacity-40 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+            <InfoTooltip
+              title="Avvia addestramento locale"
+              description="Esegue realmente l'addestramento nel browser sulle feature attive, aggiorna le curve di Loss/punteggio in diretta e salva automaticamente il modello se batte il record."
+              side="bottom"
             >
-              <Play className="w-3.5 h-3.5" />
-              Avvia addestramento
-            </button>
+              <button
+                type="button"
+                onClick={onStartTraining}
+                disabled={config.featureColumns.length === 0}
+                className="inline-flex items-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] disabled:opacity-40 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Play className="w-3.5 h-3.5" />
+                Avvia addestramento
+              </button>
+            </InfoTooltip>
           )}
         </div>
       </div>
@@ -264,32 +334,41 @@ export function ModelBuilderView({
               <div className="space-y-1.5">
                 {tabularArchOptions.map((opt) => {
                   const active = config.architecture === opt.value;
+                  const tip = ARCH_TOOLTIPS[opt.value];
                   return (
-                    <button
+                    <InfoTooltip
                       key={opt.value}
-                      type="button"
-                      draggable
-                      onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
-                      onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
-                      className={`w-full text-left px-3 py-2 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
-                        active
-                          ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
-                          : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
-                      }`}
+                      title={opt.label}
+                      description={tip.desc}
+                      hint={tip.hint}
+                      side="right"
+                      className="block w-full"
                     >
-                      <div className="flex items-start gap-2 min-w-0">
-                        <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
-                            {opt.label}
-                          </div>
-                          <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
-                            {opt.desc}
+                      <button
+                        type="button"
+                        draggable
+                        onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
+                        onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
+                        className={`w-full text-left px-3 py-2 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
+                          active
+                            ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
+                            : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+                              {opt.label}
+                            </div>
+                            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                              {opt.desc}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
-                    </button>
+                        {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
+                      </button>
+                    </InfoTooltip>
                   );
                 })}
               </div>
@@ -302,32 +381,41 @@ export function ModelBuilderView({
               <div className="space-y-1.5">
                 {recurrentArchOptions.map((opt) => {
                   const active = config.architecture === opt.value;
+                  const tip = ARCH_TOOLTIPS[opt.value];
                   return (
-                    <button
+                    <InfoTooltip
                       key={opt.value}
-                      type="button"
-                      draggable
-                      onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
-                      onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
-                      className={`w-full text-left px-3 py-2 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
-                        active
-                          ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
-                          : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
-                      }`}
+                      title={opt.label}
+                      description={tip.desc}
+                      hint={tip.hint}
+                      side="right"
+                      className="block w-full"
                     >
-                      <div className="flex items-start gap-2 min-w-0">
-                        <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
-                            {opt.label}
-                          </div>
-                          <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
-                            {opt.desc}
+                      <button
+                        type="button"
+                        draggable
+                        onDragStart={handleDragStart({ kind: 'arch', value: opt.value })}
+                        onClick={() => onChangeConfig({ ...config, architecture: opt.value })}
+                        className={`w-full text-left px-3 py-2 rounded-md border flex items-start justify-between gap-2 transition-colors cursor-grab active:cursor-grabbing ${
+                          active
+                            ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15'
+                            : 'border-[#E2E6EC] dark:border-[#1F2937] hover:border-[#CBD5E1] dark:hover:border-[#334155]'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          <GripVertical className="w-3.5 h-3.5 text-[#9CA3AF] mt-0.5 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-medium text-[#111827] dark:text-[#F1F5F9]">
+                              {opt.label}
+                            </div>
+                            <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                              {opt.desc}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
-                    </button>
+                        {active && <Check className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#2DD4BF] shrink-0 mt-0.5" />}
+                      </button>
+                    </InfoTooltip>
                   );
                 })}
               </div>
@@ -342,20 +430,27 @@ export function ModelBuilderView({
               {SCALING_OPTIONS.map((opt) => {
                 const active = config.scaling === opt.value;
                 return (
-                  <button
+                  <InfoTooltip
                     key={opt.value}
-                    type="button"
-                    draggable
-                    onDragStart={handleDragStart({ kind: 'scaling', value: opt.value })}
-                    onClick={() => onChangeConfig({ ...config, scaling: opt.value })}
-                    className={`text-left px-2.5 py-2 rounded-md border text-xs transition-colors cursor-grab active:cursor-grabbing ${
-                      active
-                        ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15 font-medium text-[#0F766E] dark:text-[#2DD4BF]'
-                        : 'border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1] hover:border-[#CBD5E1]'
-                    }`}
+                    title={opt.label}
+                    description={SCALING_TOOLTIPS[opt.value]}
+                    side="right"
+                    className="block w-full"
                   >
-                    {opt.label}
-                  </button>
+                    <button
+                      type="button"
+                      draggable
+                      onDragStart={handleDragStart({ kind: 'scaling', value: opt.value })}
+                      onClick={() => onChangeConfig({ ...config, scaling: opt.value })}
+                      className={`w-full text-left px-2.5 py-2 rounded-md border text-xs transition-colors cursor-grab active:cursor-grabbing ${
+                        active
+                          ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15 font-medium text-[#0F766E] dark:text-[#2DD4BF]'
+                          : 'border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1] hover:border-[#CBD5E1]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  </InfoTooltip>
                 );
               })}
             </div>
@@ -370,23 +465,31 @@ export function ModelBuilderView({
                 const active = config.accelerator === opt.value;
                 const status = getHardwareStatus(opt.value);
                 return (
-                  <button
+                  <InfoTooltip
                     key={opt.value}
-                    type="button"
-                    draggable
-                    onDragStart={handleDragStart({ kind: 'accel', value: opt.value })}
-                    onClick={() => onChangeConfig({ ...config, accelerator: opt.value })}
-                    className={`text-left px-2.5 py-2 rounded-md border text-xs transition-colors cursor-grab active:cursor-grabbing ${
-                      active
-                        ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15 text-[#111827] dark:text-[#F1F5F9]'
-                        : 'border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1]'
-                    }`}
+                    title={opt.label}
+                    description={ACCEL_TOOLTIPS[opt.value]}
+                    hint={`Stato rilevato: ${status.note}`}
+                    side="right"
+                    className="block w-full"
                   >
-                    <div className="font-medium">{opt.label}</div>
-                    <div className="text-[10px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
-                      {status.note}
-                    </div>
-                  </button>
+                    <button
+                      type="button"
+                      draggable
+                      onDragStart={handleDragStart({ kind: 'accel', value: opt.value })}
+                      onClick={() => onChangeConfig({ ...config, accelerator: opt.value })}
+                      className={`w-full text-left px-2.5 py-2 rounded-md border text-xs transition-colors cursor-grab active:cursor-grabbing ${
+                        active
+                          ? 'border-[#0F766E] bg-[#F0FDFA] dark:bg-[#0F766E]/15 text-[#111827] dark:text-[#F1F5F9]'
+                          : 'border-[#E2E6EC] dark:border-[#1F2937] text-[#374151] dark:text-[#CBD5E1]'
+                      }`}
+                    >
+                      <div className="font-medium">{opt.label}</div>
+                      <div className="text-[10px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
+                        {status.note}
+                      </div>
+                    </button>
+                  </InfoTooltip>
                 );
               })}
             </div>
@@ -839,20 +942,32 @@ export function ModelBuilderView({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={onGoToMonitoring}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+                  <InfoTooltip
+                    title="Apri monitoraggio live"
+                    description="Passa alla dashboard in tempo reale per osservare accuratezza, latenza e deriva PSI di questo modello."
+                    side="top"
                   >
-                    Monitora live
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onGoToExport}
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#0F766E] text-white hover:bg-[#0D625B] cursor-pointer whitespace-nowrap"
+                    <button
+                      type="button"
+                      onClick={onGoToMonitoring}
+                      className="px-3 py-1.5 text-xs font-medium rounded-md border border-[#D1D5DB] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] cursor-pointer whitespace-nowrap"
+                    >
+                      Monitora live
+                    </button>
+                  </InfoTooltip>
+                  <InfoTooltip
+                    title="Esporta stack e codice"
+                    description="Genera il pacchetto completo Bun, Vite, WebGPU/WebNN o Python CUDA v13 con i pesi appena addestrati."
+                    side="top"
                   >
-                    Esporta codice
-                  </button>
+                    <button
+                      type="button"
+                      onClick={onGoToExport}
+                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-[#0F766E] text-white hover:bg-[#0D625B] cursor-pointer whitespace-nowrap"
+                    >
+                      Esporta codice
+                    </button>
+                  </InfoTooltip>
                 </div>
               </div>
 

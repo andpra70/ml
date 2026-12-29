@@ -19,6 +19,7 @@ import type {
   MonitoringPoint,
   TrainedModelArtifact,
 } from '../types/ml';
+import { InfoTooltip } from './InfoTooltip';
 
 interface MonitoringViewProps {
   bestModel: TrainedModelArtifact | null;
@@ -118,46 +119,67 @@ export function MonitoringView({
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-3 min-w-[220px]">
-            <label htmlFor="drift-slider" className="text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] whitespace-nowrap shrink-0">
-              Deriva in ingresso
-            </label>
-            <input
-              id="drift-slider"
-              type="range"
-              min={0}
-              max={100}
-              value={Math.round(driftIntensity * 100)}
-              onChange={(e) => onDriftIntensityChange(Number(e.target.value) / 100)}
-              className="w-24 accent-[#0F766E] cursor-pointer"
-            />
-            <span className="text-xs font-mono tabular-nums text-[#111827] dark:text-[#F1F5F9] w-9 text-right">
-              {Math.round(driftIntensity * 100)}%
-            </span>
-          </div>
+          <InfoTooltip
+            title="Simulatore deriva dati (Covariate Drift)"
+            description="Aumenta gradualmente lo scostamento delle feature numeriche in ingresso rispetto alla distribuzione del training set per osservare l’impatto su accuratezza, latenza e PSI."
+            side="bottom"
+          >
+            <div className="flex items-center gap-3 min-w-[220px]">
+              <label htmlFor="drift-slider" className="text-xs font-medium text-[#4B5563] dark:text-[#CBD5E1] whitespace-nowrap shrink-0">
+                Deriva in ingresso
+              </label>
+              <input
+                id="drift-slider"
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(driftIntensity * 100)}
+                onChange={(e) => onDriftIntensityChange(Number(e.target.value) / 100)}
+                className="w-24 accent-[#0F766E] cursor-pointer"
+              />
+              <span className="text-xs font-mono tabular-nums text-[#111827] dark:text-[#F1F5F9] w-9 text-right">
+                {Math.round(driftIntensity * 100)}%
+              </span>
+            </div>
+          </InfoTooltip>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleStream}
-              className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            <InfoTooltip
+              title={isStreaming ? 'Metti in pausa il monitoraggio' : 'Avvia monitoraggio live'}
+              description={
                 isStreaming
-                  ? 'bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#334155]'
-                  : 'bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] text-white'
-              }`}
+                  ? 'Sospende temporaneamente la generazione dei nuovi batch di valutazione.'
+                  : 'Riprende il campionamento periodico ogni 1,8 secondi sui pesi reali del modello attivo.'
+              }
+              side="bottom"
             >
-              {isStreaming ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {isStreaming ? 'Pausa flusso' : 'Avvia flusso'}
-            </button>
-            <button
-              type="button"
-              onClick={onResetMonitoring}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] bg-white dark:bg-[#111822] text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              <button
+                type="button"
+                onClick={onToggleStream}
+                className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isStreaming
+                    ? 'bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] text-[#111827] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#334155]'
+                    : 'bg-[#0F766E] hover:bg-[#0D625B] dark:bg-[#0D9488] dark:hover:bg-[#0F766E] text-white'
+                }`}
+              >
+                {isStreaming ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {isStreaming ? 'Pausa flusso' : 'Avvia flusso'}
+              </button>
+            </InfoTooltip>
+            <InfoTooltip
               title="Azzera serie temporali"
+              description="Svuota i punti accumulati nei grafici live e nella tabella PSI senza eliminare i modelli salvati."
+              side="bottom"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Azzera
-            </button>
+              <button
+                type="button"
+                onClick={onResetMonitoring}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md border border-[#E2E6EC] dark:border-[#1F2937] bg-white dark:bg-[#111822] text-[#4B5563] dark:text-[#CBD5E1] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Azzera
+              </button>
+            </InfoTooltip>
           </div>
         </div>
       </div>

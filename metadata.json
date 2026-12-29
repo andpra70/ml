@@ -1,0 +1,6 @@
+{
+  "name": "Modula ML",
+  "description": "Dashboard di monitoraggio in tempo reale per modelli di machine learning con pulizia dataset, builder drag-and-drop, addestramento locale WebGPU/WebNN e export codice Bun, Vite e Python CUDA v13.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
